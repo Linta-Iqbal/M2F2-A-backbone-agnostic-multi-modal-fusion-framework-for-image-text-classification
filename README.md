@@ -62,7 +62,6 @@ M2F2_Project/
 
 ### Saved Models
 - `multimodal_best_model.pt`: Best model based on validation loss
-- `multimodal_test_best_model.pt`: Best model based on test accuracy  
 - `multimodal_final_model.pt`: Final trained model
 
 ### Configuration and Results
