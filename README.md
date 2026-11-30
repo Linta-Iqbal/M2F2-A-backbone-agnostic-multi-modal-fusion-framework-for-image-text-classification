@@ -62,12 +62,23 @@ M2F2_Project/
 3. Install dependencies using `requirements.txt`
 
 ## ⚙️ Configuration Steps
-
+### Single-label classification
 1. **Set Dataset Paths**: Open `config/config.py` and update the dataset and model paths.
 2. **Run the Project**: `python main.py`
 3. **Change Text Type**: To use different text fields from your dataset (e.g., caption, headline, abstract):
    - Open `config/config.py`
    - Modify the `TEXT_TYPE` variable
+
+### Multi-label classification
+1. **Set Dataset Paths.** Open `config/config.py` and update `IMDBConfig`.
+   - Set `IMG_TRAIN_PATH`, `IMG_VAL_PATH`, and `IMG_TEST_PATH` to your split directories.
+   - Set `MODELS_PATH` and `TRAINING_VERSION` to control where checkpoints and results are saved.
+2. **Prepare the Dataset.** Each sample needs a `.jpeg` image and a matching `.json` file with the same base name.
+   - Use `plot` for the input text and `genres` for the list of labels.
+   - Set `NUM_CLASSES` to match the number of genres in the training split. MM-IMDb uses `24`.
+3. **Run the Project.** `python main.py --task multi-label`
+   - To set the number of epochs, run `python main.py --task multi-label --epochs 100`.
+4. **Change the Label Threshold.** To adjust the probability cutoff for routing consensus and final genre predictions, modify `LABEL_THRESHOLD` in `IMDBConfig`. The default is `0.4`.
 
 ## 📊 Outputs Generated
 
