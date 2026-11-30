@@ -17,7 +17,7 @@ class MultimodalModel(nn.Module):
         self.attention = AttentionModule(config)
         self.multiclassification = MultiClassificationHead(num_labels, config)
 
-    def forward(self, text_inputs, images):
+    def forward(self, text_inputs, images, *, return_details=False):
         text_outputs = self.text_model(**text_inputs)
         text_features = text_outputs.last_hidden_state[:, :, :]
 
@@ -25,6 +25,8 @@ class MultimodalModel(nn.Module):
 
         text_features_aligned, image_features_aligned = self.aligner(text_features, image_features)
         text_attented_features, image_attented_features = self.attention(text_features_aligned, image_features_aligned)
-        output = self.multiclassification(text_attented_features, image_attented_features)
+        output = self.multiclassification(
+            text_attented_features, image_attented_features, return_details=return_details
+        )
 
         return output
