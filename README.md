@@ -64,7 +64,9 @@ M2F2_Project/
 ## ⚙️ Configuration Steps
 ### Single-label classification
 1. **Set dataset and output paths.** Open `config/config.py` and update the paths in `Config`.
-2. **Choose the text field.** Set `TEXT_TYPE` to the input field you want to use, such as `headline`, `caption`, or `abstract`.
+2. **Change Text Type**: To use different text fields from your dataset (e.g., caption, headline, abstract):
+   - Open `config/config.py`
+   - Modify the `TEXT_TYPE` variable
 
 ### Multi-label classification
 1. **Set dataset and output paths.** Open `config/config.py` and update `IMDBConfig`.
