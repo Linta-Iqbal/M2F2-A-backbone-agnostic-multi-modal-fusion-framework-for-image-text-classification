@@ -1,7 +1,45 @@
+from enum import IntEnum
+from typing import NamedTuple
+
 import torch
 import torch.nn as nn
 import torch.nn.functional as F
 from .post_layer import PostLayer
+
+
+class RoutingCase(IntEnum):
+    COMPLETE = 0
+    MAJORITY = 1
+    DISPERSION = 2
+
+
+class RoutedPredictions(NamedTuple):
+    probabilities: torch.Tensor
+    logits: torch.Tensor
+    routing_cases: torch.Tensor
+
+
+@torch.no_grad()
+def select_uace_heads(probabilities, threshold):
+    """Select one head per sample in Hadamard, Addition, Concatenation order."""
+    hadamard, addition, concatenation = (probabilities > threshold).unbind(dim=1)
+    complete = (hadamard & addition & concatenation).any(dim=1)
+    hadamard_pair = ((hadamard & addition) | (hadamard & concatenation)).any(dim=1)
+    addition_concat_pair = (addition & concatenation).any(dim=1)
+    majority = ~complete & (hadamard_pair | addition_concat_pair)
+
+    # Choose by the spread of the full sigmoid vector when no heads share a positive label.
+    highest_spread = probabilities.std(dim=-1).argmax(dim=1)
+    consensus_head = torch.where(
+        hadamard_pair, torch.zeros_like(highest_spread), torch.full_like(highest_spread, 2)
+    )
+    selected_head = torch.where(complete | majority, consensus_head, highest_spread)
+
+    routing_cases = torch.full_like(selected_head, RoutingCase.DISPERSION)
+    routing_cases[majority] = RoutingCase.MAJORITY
+    routing_cases[complete] = RoutingCase.COMPLETE
+    return selected_head, routing_cases
+
 
 class MultiClassificationHead(nn.Module):
     def __init__(self, num_labels, config):
@@ -45,7 +83,7 @@ class MultiClassificationHead(nn.Module):
         )
         self.post_layer = PostLayer(config)
 
-    def forward(self, text_features, image_features):
+    def forward(self, text_features, image_features, *, return_details=False):
         multiply = text_features * image_features
         add = text_features + image_features
         concat = torch.cat([text_features, image_features], dim=-1)
@@ -55,6 +93,18 @@ class MultiClassificationHead(nn.Module):
         out_multiply = self.classification_head1(multiply)
         out_add = self.classification_head2(add)
         out_concat = self.classification_head3(concat)
+
+        if getattr(self.config, 'MULTI_LABEL', False):
+            logits = torch.stack((out_multiply, out_add, out_concat), dim=1)
+            probabilities = logits.float().sigmoid()
+            selected_head, routing_cases = select_uace_heads(probabilities, self.config.LABEL_THRESHOLD)
+            rows = torch.arange(logits.size(0), device=logits.device)
+            selected_probabilities = probabilities[rows, selected_head]
+            if return_details:
+                return RoutedPredictions(
+                    selected_probabilities, logits[rows, selected_head], routing_cases
+                )
+            return selected_probabilities
 
         probs_multiply = F.softmax(out_multiply, dim=1)
         probs_add = F.softmax(out_add, dim=1)
