@@ -14,6 +14,17 @@ M2F2_Project/
 │   ├── __init__.py
 │   ├── dataset.py          # Multimodal dataset class
 │   ├── dataloader.py          # Multimodal dataloader class
+│   └── data_splits/         # Dataset splits
+│      ├── COCO/
+│         ├── meta.json
+│         ├── test.jsonl
+│         ├── train.jsonl
+│         └── val.jsonl
+│      ├── Food101/
+│         ├── test.csv
+│         └── train.csv
+│      ├── IMDB/
+│         └── split.json 
 │   └── data_preprocessor.py # Data preprocessing
 │
 ├── models/                 # Model architectures
