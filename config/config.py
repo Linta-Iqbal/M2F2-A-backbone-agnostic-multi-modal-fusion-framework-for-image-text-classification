@@ -10,9 +10,10 @@ class Config:
     # Training
     SEED = 42
     BATCH_SIZE = 16
-    EPOCHS = 40
+    EPOCHS = 1
     PATIENCE = 10
     NUM_CLASSES = 24
+    MULTI_LABEL = False
     
     # Text
     MAX_LENGTH = 256
@@ -70,3 +71,17 @@ class Config:
     @property
     def model_save_path(self):
         return os.path.join(self.MODELS_PATH, self.TRAINING_VERSION)
+
+
+class IMDBConfig(Config):
+    MULTI_LABEL = True
+    LABEL_THRESHOLD = 0.4
+    BATCH_SIZE = 8
+    MAX_LENGTH = 512
+    TEXT_TYPE = 'plot'
+
+    IMG_TRAIN_PATH = '/mnt/d/paper_1/datasets/mmimdb/train'
+    IMG_VAL_PATH = '/mnt/d/paper_1/datasets/mmimdb/val'
+    IMG_TEST_PATH = '/mnt/d/paper_1/datasets/mmimdb/test'
+    MODELS_PATH = '/mnt/d/paper_1/save_model/IMDB/'
+    TRAINING_VERSION = 'M2F2_multilabel'
