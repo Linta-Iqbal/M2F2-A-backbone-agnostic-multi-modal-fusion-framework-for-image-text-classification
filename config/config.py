@@ -75,7 +75,7 @@ class Config:
 
 class IMDBConfig(Config):
     MULTI_LABEL = True
-    LABEL_THRESHOLD = 0.4
+    LABEL_THRESHOLD = 0.5
     BATCH_SIZE = 8
     MAX_LENGTH = 512
     TEXT_TYPE = 'plot'
