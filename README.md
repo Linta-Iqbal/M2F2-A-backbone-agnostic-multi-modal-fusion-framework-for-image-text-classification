@@ -63,22 +63,25 @@ M2F2_Project/
 
 ## ⚙️ Configuration Steps
 ### Single-label classification
-1. **Set Dataset Paths**: Open `config/config.py` and update the dataset and model paths.
-2. **Run the Project**: `python main.py`
-3. **Change Text Type**: To use different text fields from your dataset (e.g., caption, headline, abstract):
-   - Open `config/config.py`
-   - Modify the `TEXT_TYPE` variable
+1. **Set dataset and output paths.** Open `config/config.py` and update the paths in `Config`.
+2. **Choose the text field.** Set `TEXT_TYPE` to the input field you want to use, such as `headline`, `caption`, or `abstract`.
 
 ### Multi-label classification
-1. **Set Dataset Paths.** Open `config/config.py` and update `IMDBConfig`.
-   - Set `IMG_TRAIN_PATH`, `IMG_VAL_PATH`, and `IMG_TEST_PATH` to your split directories.
+1. **Set dataset and output paths.** Open `config/config.py` and update `IMDBConfig`.
+   - Set `IMG_TRAIN_PATH`, `IMG_VAL_PATH`, and `IMG_TEST_PATH` to the split directories.
    - Set `MODELS_PATH` and `TRAINING_VERSION` to control where checkpoints and results are saved.
-2. **Prepare the Dataset.** Each sample needs a `.jpeg` image and a matching `.json` file with the same base name.
-   - Use `plot` for the input text and `genres` for the list of labels.
-   - Set `NUM_CLASSES` to match the number of genres in the training split. MM-IMDb uses `24`.
-3. **Run the Project.** `python main.py --task multi-label`
-   - To set the number of epochs, run `python main.py --task multi-label --epochs 100`.
-4. **Change the Label Threshold.** To adjust the probability cutoff for routing consensus and final genre predictions, modify `LABEL_THRESHOLD` in `IMDBConfig`. The default is `0.4`.
+2. **Prepare the dataset.** Pair each `.jpeg` image with a `.json` file of the same base name. The loader reads `plot` for the input text and `genres` for the label list.
+3. **Set the number of classes.** `NUM_CLASSES` must match the number of genres in the training split. MM-IMDb uses `24`.
+4. **Adjust the threshold if needed.** `LABEL_THRESHOLD` controls positive-label agreement during routing and final genre predictions. The default is `0.5`.
+
+### Run the Project
+
+From the project directory, choose a task.
+
+- **Single-label:** `python main.py --task single-label`
+- **Multi-label:** `python main.py --task multi-label`
+
+Single-label is the default, so `python main.py` also works. Add `--epochs N` to either command to override the configured number of epochs.
 
 ## 📊 Outputs Generated
 
