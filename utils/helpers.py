@@ -67,6 +67,9 @@ def save_data(config, models_path, train_history, test_metrics,
         f.write(f'Final test loss: {test_metrics["loss"]:.4f}\n')
         f.write(f'Final test accuracy: {test_metrics["accuracy"]:.4f}\n')
         f.write(f'Final test F1: {test_metrics["f1"]:.4f}\n')
+        if 'f1_micro' in test_metrics:
+            f.write(f'Final test micro F1: {test_metrics["f1_micro"]:.4f}\n')
+            f.write(f'Final test macro F1: {test_metrics["f1_macro"]:.4f}\n')
         f.write(f'Best validation loss: {best_val_loss:.4f}\n')
         f.write(f'Best validation accuracy: {best_val_acc:.4f}\n')
         f.write(f'Best test accuracy: {best_test_acc:.4f}\n')
@@ -172,11 +175,7 @@ def plot_test_metrics(train_history, save_path):
         print("No test metrics to plot")
         return
     
-    # Create epoch indices for test metrics (assuming test was run every 2 epochs)
-    test_epochs = []
-    test_interval = 2  # Test every 2 epochs
-    for i in range(len(train_history['test_loss'])):
-        test_epochs.append((i + 1) * test_interval)
+    test_epochs = train_history.get('test_epochs', range(2, 2 * len(train_history['test_loss']) + 1, 2))
     
     fig, ax1 = plt.subplots(figsize=(10, 6))
     
