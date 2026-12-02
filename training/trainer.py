@@ -8,7 +8,7 @@ def _forward_for_loss(model, text_inputs, images, label_threshold):
         logits = model(text_inputs, images)
         return logits, logits.detach().argmax(dim=1)
     routed = model(text_inputs, images, return_details=True)
-    return routed.logits, routed.probabilities.detach() > label_threshold
+    return routed.logits, routed.probabilities.detach() >= label_threshold
 
 
 def _metrics(avg_loss, labels, predictions, multi_label):
