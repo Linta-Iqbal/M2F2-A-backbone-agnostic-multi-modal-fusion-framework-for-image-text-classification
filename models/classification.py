@@ -21,24 +21,27 @@ class RoutedPredictions(NamedTuple):
 
 @torch.no_grad()
 def select_uace_heads(probabilities, threshold):
-    """Select one head per sample in Hadamard, Addition, Concatenation order."""
-    hadamard, addition, concatenation = (probabilities > threshold).unbind(dim=1)
-    complete = (hadamard & addition & concatenation).any(dim=1)
-    hadamard_pair = ((hadamard & addition) | (hadamard & concatenation)).any(dim=1)
-    addition_concat_pair = (addition & concatenation).any(dim=1)
-    majority = ~complete & (hadamard_pair | addition_concat_pair)
+    """Select one head per label and assign a single routing case per sample."""
+    # Head order is Hadamard, Addition, Concatenation. Probabilities are [B, 3, C].
+    positive = probabilities >= threshold
+    positive_votes = positive.sum(dim=1)
+    needs_dispersion = positive_votes == 1
+    has_majority = positive_votes == 2
 
-    # Choose by the spread of the full sigmoid vector when no heads share a positive label.
-    highest_spread = probabilities.std(dim=-1).argmax(dim=1)
-    consensus_head = torch.where(
-        hadamard_pair, torch.zeros_like(highest_spread), torch.full_like(highest_spread, 2)
+    # Hadamard preserves unanimous decisions and takes priority in an agreeing pair.
+    # When only Addition and Concatenation agree on a positive, choose Concatenation.
+    agreeing_heads = torch.where(
+        has_majority & ~positive[:, 0], torch.full_like(positive_votes, 2),
+        torch.zeros_like(positive_votes),
     )
-    selected_head = torch.where(complete | majority, consensus_head, highest_spread)
+    highest_spread = probabilities.std(dim=-1).argmax(dim=1, keepdim=True)
+    selected_heads = torch.where(needs_dispersion, highest_spread, agreeing_heads)
 
-    routing_cases = torch.full_like(selected_head, RoutingCase.DISPERSION)
-    routing_cases[majority] = RoutingCase.MAJORITY
-    routing_cases[complete] = RoutingCase.COMPLETE
-    return selected_head, routing_cases
+    # A sample is assigned the highest-priority rule used by any of its labels.
+    routing_cases = torch.full_like(positive_votes[:, 0], RoutingCase.COMPLETE)
+    routing_cases[has_majority.any(dim=1)] = RoutingCase.MAJORITY
+    routing_cases[needs_dispersion.any(dim=1)] = RoutingCase.DISPERSION
+    return selected_heads, routing_cases
 
 
 class MultiClassificationHead(nn.Module):
@@ -97,13 +100,12 @@ class MultiClassificationHead(nn.Module):
         if getattr(self.config, 'MULTI_LABEL', False):
             logits = torch.stack((out_multiply, out_add, out_concat), dim=1)
             probabilities = logits.float().sigmoid()
-            selected_head, routing_cases = select_uace_heads(probabilities, self.config.LABEL_THRESHOLD)
-            rows = torch.arange(logits.size(0), device=logits.device)
-            selected_probabilities = probabilities[rows, selected_head]
+            selected_heads, routing_cases = select_uace_heads(probabilities, self.config.LABEL_THRESHOLD)
+            head_indices = selected_heads.unsqueeze(1)
+            selected_probabilities = probabilities.gather(dim=1, index=head_indices).squeeze(1)
             if return_details:
-                return RoutedPredictions(
-                    selected_probabilities, logits[rows, selected_head], routing_cases
-                )
+                selected_logits = logits.gather(dim=1, index=head_indices).squeeze(1)
+                return RoutedPredictions(selected_probabilities, selected_logits, routing_cases)
             return selected_probabilities
 
         probs_multiply = F.softmax(out_multiply, dim=1)
