@@ -28,16 +28,15 @@ def select_uace_heads(probabilities, threshold):
     needs_dispersion = positive_votes == 1
     has_majority = positive_votes == 2
 
-    # Hadamard preserves unanimous decisions and takes priority in an agreeing pair.
-    # When only Addition and Concatenation agree on a positive, choose Concatenation.
-    agreeing_heads = torch.where(
-        has_majority & ~positive[:, 0], torch.full_like(positive_votes, 2),
-        torch.zeros_like(positive_votes),
-    )
+    # With two or three votes, the largest class probability is from a positive voter.
+    highest_probability = probabilities.argmax(dim=1)
+    # For zero or one vote, use the head with the widest full sigmoid vector.
+    # Both argmax calls favor Hadamard, Addition, then Concatenation on exact ties.
     highest_spread = probabilities.std(dim=-1).argmax(dim=1, keepdim=True)
-    selected_heads = torch.where(needs_dispersion, highest_spread, agreeing_heads)
+    selected_heads = torch.where(positive_votes >= 2, highest_probability, highest_spread)
 
-    # A sample is assigned the highest-priority rule used by any of its labels.
+    # Zero votes give a unanimous negative, even though STD supplies its score.
+    # Only one-vote labels need STD to decide the binary outcome.
     routing_cases = torch.full_like(positive_votes[:, 0], RoutingCase.COMPLETE)
     routing_cases[has_majority.any(dim=1)] = RoutingCase.MAJORITY
     routing_cases[needs_dispersion.any(dim=1)] = RoutingCase.DISPERSION
