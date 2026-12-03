@@ -17,16 +17,13 @@ class DualModalityMamba(nn.Module):
         self.layer_norm = nn.LayerNorm(768)
         
     def forward(self, text_features, image_features):
-        text_seq_len = text_features.size(1)
-        
-        combined_features = torch.cat([text_features, image_features], dim=1)
+        image_seq_len = image_features.size(1)
+
+        # MSM processes one image-then-text token sequence (paper §3.2).
+        combined_features = torch.cat([image_features, text_features], dim=1)
         combined_out = self.unified_mamba(combined_features) + combined_features
         combined_out = self.layer_norm(combined_out)
-        
-        text_out = combined_out[:, :text_seq_len, :]
-        image_out = combined_out[:, text_seq_len:, :]
 
-        text_out = text_out[:, 0, :]
-        image_out = (image_out[:, 0] + image_out[:, 1]) / 2
-        
+        image_out = combined_out[:, :image_seq_len, :]
+        text_out = combined_out[:, image_seq_len:, :]
         return text_out, image_out
