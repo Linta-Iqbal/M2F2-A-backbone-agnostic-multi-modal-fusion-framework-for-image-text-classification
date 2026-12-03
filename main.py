@@ -86,7 +86,7 @@ def main(config=None):
     print("Initializing image model...")
     image_model = timm.create_model(
         'deit_base_distilled_patch16_224',
-        pretrained=False,
+        pretrained=True,
         num_classes=config.NUM_CLASSES,
         drop_rate=0.3,
         drop_path_rate=0.1
@@ -132,6 +132,7 @@ def main(config=None):
     
     # Training setup
     if config.MULTI_LABEL:
+        config.LABEL_THRESHOLD = float(config.LABEL_THRESHOLD)
         criterion = nn.BCEWithLogitsLoss()
         metric_options = {'label_threshold': config.LABEL_THRESHOLD}
     else:
@@ -296,10 +297,25 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description='Train M2F2 on N24News or MM-IMDb.')
     parser.add_argument('--task', choices=('single-label', 'multi-label'), default='single-label')
     parser.add_argument('--epochs', type=int, help='Override the configured number of epochs.')
+    parser.add_argument('--seed', type=int, help='Override the configured random seed.')
+    parser.add_argument(
+        '--label-threshold', type=float,
+        help='Multi-label vote and prediction cutoff. The notebook uses 0.4 and the paper uses 0.5.',
+    )
     args = parser.parse_args()
     config = IMDBConfig() if args.task == 'multi-label' else Config()
     if args.epochs is not None:
         if args.epochs < 1:
             parser.error('--epochs must be at least 1')
         config.EPOCHS = args.epochs
+    if args.seed is not None:
+        if not 0 <= args.seed < 2**32:
+            parser.error('--seed must be between 0 and 4294967295')
+        config.SEED = args.seed
+        config.TRAINING_VERSION += f'_seed{args.seed}'
+    if args.label_threshold is not None:
+        if not config.MULTI_LABEL or not 0 < args.label_threshold < 1:
+            parser.error('--label-threshold requires multi-label mode and a value between 0 and 1')
+        config.LABEL_THRESHOLD = args.label_threshold
+        config.TRAINING_VERSION += f'_threshold{args.label_threshold}'
     main(config)
