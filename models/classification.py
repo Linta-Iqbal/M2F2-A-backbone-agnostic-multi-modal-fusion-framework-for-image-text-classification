@@ -4,7 +4,6 @@ from typing import NamedTuple
 import torch
 import torch.nn as nn
 import torch.nn.functional as F
-from .post_layer import PostLayer
 
 
 class RoutingCase(IntEnum):
@@ -83,14 +82,11 @@ class MultiClassificationHead(nn.Module):
             nn.Dropout(config.CLASSIFICATION_HEAD_DROPOUT_2),
             nn.Linear(512, num_labels)
         )
-        self.post_layer = PostLayer(config)
 
     def forward(self, text_features, image_features, *, return_details=False):
         multiply = text_features * image_features
         add = text_features + image_features
-        concat = torch.cat([text_features, image_features], dim=-1)
-        
-        multiply, add, concat = self.post_layer(multiply, add, concat)
+        concat = torch.cat([image_features, text_features], dim=-1)
         
         out_multiply = self.classification_head1(multiply)
         out_add = self.classification_head2(add)

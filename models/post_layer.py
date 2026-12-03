@@ -1,44 +1,14 @@
 import torch.nn as nn
-from mamba_ssm import Mamba
 
-class PostLayer(nn.Module):
-    def __init__(self, config):
-        super().__init__()
-        self.config = config
-        
-        self.cross_mamba_multiply = Mamba(
-            d_model=768, 
-            d_state=config.IMAGE_D_STATE, 
-            d_conv=config.IMAGE_D_CONV, 
-            expand=config.IMAGE_EXPAND
-        )
-        self.cross_mamba_add = Mamba(
-            d_model=768, 
-            d_state=config.IMAGE_D_STATE, 
-            d_conv=config.IMAGE_D_CONV, 
-            expand=config.IMAGE_EXPAND
-        )
-        self.cross_mamba_concate = Mamba(
-            d_model=1536, 
-            d_state=config.IMAGE_D_STATE, 
-            d_conv=config.IMAGE_D_CONV, 
-            expand=config.IMAGE_EXPAND
-        )
-        
-        self.layer_norm_c = nn.LayerNorm(1536) 
-        self.layer_norm = nn.LayerNorm(768)
-        
-    def forward(self, multiply_features, add_features, concat_features):
-        multiply_features = self.cross_mamba_multiply(multiply_features)
-        multiply_features = self.layer_norm(multiply_features) 
-        multiply_features = multiply_features.squeeze(1)
 
-        add_features = self.cross_mamba_add(add_features)
-        add_features = self.layer_norm(add_features) 
-        add_features = add_features.squeeze(1)
+class FeaturePooling(nn.Module):
+    """Reduce each attended token sequence to its modality-level vector."""
 
-        concat_features = self.cross_mamba_concate(concat_features)
-        concat_features = self.layer_norm_c(concat_features)
-        concat_features = concat_features.squeeze(1)
-        
-        return multiply_features, add_features, concat_features
+    def forward(self, features, *, has_cls, token_mask=None):
+        if has_cls:
+            return features[:, 0, :]
+        if token_mask is None:
+            return features.mean(dim=1)
+
+        weights = token_mask.to(features.dtype).unsqueeze(-1)
+        return (features * weights).sum(dim=1) / weights.sum(dim=1).clamp_min(1)
