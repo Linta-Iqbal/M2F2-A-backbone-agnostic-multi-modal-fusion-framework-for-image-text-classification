@@ -86,12 +86,13 @@ def create_optimizer_scheduler(model, config, train_loader_length):
     
     # Create scheduler
     total_steps = train_loader_length * config.EPOCHS
+    warmup_steps = int(config.WARMUP_PROPORTION * total_steps)
     scheduler = get_cosine_schedule_with_warmup(
         optimizer,
-        num_warmup_steps=int(0.15 * total_steps),
+        num_warmup_steps=warmup_steps,
         num_training_steps=total_steps
     )
     
-    print(f"Scheduler: Cosine with {int(0.15 * total_steps)} warmup steps, {total_steps} total steps")
+    print(f"Scheduler: Cosine with {warmup_steps} warmup steps, {total_steps} total steps")
     
     return optimizer, scheduler
